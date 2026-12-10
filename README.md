@@ -33,6 +33,23 @@ What VulnLedger provides:
 - **Built-in protections**: sign-in lockout, CSRF and XSS defences, a strict
   Content-Security-Policy, and safe exports
 
+## Live demo
+
+**<https://vulnledger.onrender.com>**
+
+Sign in with one of the demo accounts. They hold fictional data only and none
+of them can open the admin site.
+
+| Username  | Password    | Role    |
+|-----------|-------------|---------|
+| `analyst` | `review123` | Creates and edits findings, changes any status, exports |
+| `owner`   | `review123` | Changes the status of findings assigned to them |
+| `manager` | `review123` | Views everything, exports CSV |
+
+The demo runs on a free hosting plan: if nobody has visited for 15 minutes the
+first page takes up to a minute to load. Five wrong passwords lock that
+username for 2 minutes.
+
 ## Documentation
 
 | Document | Contents |
@@ -120,9 +137,10 @@ python manage.py runserver
 
 ### Deploying online
 
-The repository includes a [Render](https://render.com) Blueprint,
-[`render.yaml`](render.yaml), that runs the same Docker image as a free web
-service with a free PostgreSQL database and automatic HTTPS.
+The live demo is deployed on [Render](https://render.com) from the Blueprint
+in this repository, [`render.yaml`](render.yaml). It runs the same Docker image
+as a free web service with a free PostgreSQL database and automatic HTTPS. To
+deploy your own copy:
 
 1. Sign in to Render with your GitHub account.
 2. Choose **New > Blueprint** and select this repository.
@@ -218,6 +236,8 @@ for the full list with expected and actual results.
   only, which allowed a strict Content-Security-Policy with no inline scripts.
 - **The container now runs Gunicorn with debug off** instead of the Django
   development server, and seeds demo data automatically.
+- **The application is hosted online** over HTTPS, in addition to the Docker
+  Compose delivery.
 - **Password change** and a **health-check endpoint** were added.
 
 ### Not implemented
