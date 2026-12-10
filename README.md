@@ -1,5 +1,7 @@
 # VulnLedger
 
+[![CI](https://github.com/AlexanderBahwawsi/CYBR8470WebApp/actions/workflows/ci.yml/badge.svg)](https://github.com/AlexanderBahwawsi/CYBR8470WebApp/actions/workflows/ci.yml)
+
 **Track every security finding from discovery to fix.**
 
 ## Executive summary
@@ -28,9 +30,16 @@ What VulnLedger provides:
 - **Role-based access**: analysts write, owners update their own findings, managers review
 - **Audit trail** of every creation, edit, status change and export
 - **CSV export** for reporting, and a **REST API** for automation
+- **Built-in protections**: sign-in lockout, CSRF and XSS defences, a strict
+  Content-Security-Policy, and safe exports
 
-Design documentation (user stories, mis-user stories, mockup and C4
-architecture diagrams) is in [`docs/README.md`](docs/README.md).
+## Documentation
+
+| Document | Contents |
+|----------|----------|
+| [`docs/README.md`](docs/README.md) | User stories, mis-user stories, mockup, C4 architecture diagrams |
+| [`docs/SECURITY.md`](docs/SECURITY.md) | Safeguards for each mis-user story, role matrix, remaining limitations |
+| [`docs/TESTING.md`](docs/TESTING.md) | Test cases with expected and actual results, CI, evidence |
 
 ## Installation
 
@@ -39,80 +48,94 @@ architecture diagrams) is in [`docs/README.md`](docs/README.md).
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/) (or Docker Engine with the Compose plugin)
 - [Git](https://git-scm.com/downloads)
 
-### Steps
+### Run it
 
-1. Clone the repository and enter it:
+```bash
+git clone https://github.com/AlexanderBahwawsi/CYBR8470WebApp.git
+cd CYBR8470WebApp
+cp .env.example .env          # Windows PowerShell: Copy-Item .env.example .env
+docker compose up --build
+```
 
-   ```bash
-   git clone https://github.com/AlexanderBahwawsi/CYBR8470WebApp.git
-   cd CYBR8470WebApp
-   ```
+Wait for `Listening at: http://0.0.0.0:8000`, then open
+<http://localhost:8000>.
 
-2. Create your environment file from the template, then open `.env` and change
-   `DJANGO_SECRET_KEY`, `POSTGRES_PASSWORD` and `DEMO_PASSWORD`:
+On start-up the container applies database migrations and, because
+`SEED_DEMO=1` in `.env.example`, creates the demo accounts and sample findings.
 
-   ```bash
-   cp .env.example .env
-   ```
+To stop, press `Ctrl+C` or run `docker compose down`. Add `-v` to also delete
+the database.
 
-   On Windows PowerShell use `Copy-Item .env.example .env`.
+### Demo accounts
 
-3. Build and start the containers. Database migrations run automatically:
+All three use the `DEMO_PASSWORD` value from `.env`
+(`ChangeMe-demo-123` unless you changed it). They hold fictional data only and
+none of them can open the admin site.
 
-   ```bash
-   docker compose up --build
-   ```
+| Username  | Role    | Can do                                                    |
+|-----------|---------|-----------------------------------------------------------|
+| `analyst` | Analyst | Create and edit engagements and findings, change any status, export |
+| `owner`   | Owner   | View everything, change the status of findings assigned to them |
+| `manager` | Manager | View everything, export CSV                               |
 
-4. In a second terminal, load the role groups, demo accounts and sample data:
+To manage users and roles, create an administrator and open
+<http://localhost:8000/admin/>:
 
-   ```bash
-   docker compose exec web python manage.py seed_demo
-   ```
+```bash
+docker compose exec web python manage.py createsuperuser
+```
 
-5. Optional: create an administrator account for the Django admin site:
+### Configuration
 
-   ```bash
-   docker compose exec web python manage.py createsuperuser
-   ```
+All configuration is read from `.env`.
 
-To stop the application press `Ctrl+C`, or run `docker compose down`
-(add `-v` to also delete the database volume).
+| Variable | Default | Purpose |
+|----------|---------|---------|
+| `DJANGO_SECRET_KEY` | placeholder | Signing key. **Change it.** The app will not start without one when debug is off. |
+| `DJANGO_DEBUG` | `0` | `1` shows developer error pages. Never use `1` online. |
+| `DJANGO_ALLOWED_HOSTS` | `localhost,127.0.0.1` | Host names the app will answer to. |
+| `DJANGO_HTTPS` | `0` | `1` forces HTTPS, marks cookies `Secure` and enables HSTS. Use `1` for any online deployment. |
+| `DJANGO_CSRF_TRUSTED_ORIGINS` | empty | Public origin when behind an HTTPS proxy, e.g. `https://vulnledger.example.com`. |
+| `LOGIN_FAILURE_LIMIT` | `5` | Failed sign-ins before lockout. |
+| `LOGIN_LOCKOUT_MINUTES` | `15` | Lockout length. |
+| `POSTGRES_*` | see file | Database name, user, password, host and port. **Change the password.** |
+| `SEED_DEMO` | `1` | `1` creates demo accounts and sample data on start-up. |
+| `DEMO_PASSWORD` | `ChangeMe-demo-123` | Password for the demo accounts. |
 
 ### Running without Docker
 
-For a quick local run, the application falls back to SQLite when
-`POSTGRES_HOST` is not set:
+The application falls back to SQLite when `POSTGRES_HOST` is not set:
 
 ```bash
 cd backend
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 export DJANGO_DEBUG=1                                # PowerShell: $env:DJANGO_DEBUG=1
 python manage.py migrate
 python manage.py seed_demo
 python manage.py runserver
 ```
 
-### Running the tests
+### Deploying online
 
-```bash
-docker compose exec web python manage.py test
-```
+VulnLedger is not currently hosted online; it is delivered as a Docker Compose
+application. The same image runs on any container host. For an online
+deployment set, at minimum:
+
+- `DJANGO_DEBUG=0` and `DJANGO_HTTPS=1`
+- a long random `DJANGO_SECRET_KEY` and a strong `POSTGRES_PASSWORD`, stored in
+  the host's secret manager rather than in the repository
+- `DJANGO_ALLOWED_HOSTS` and `DJANGO_CSRF_TRUSTED_ORIGINS` for the public host name
+- `SEED_DEMO=0`, or a `DEMO_PASSWORD` you are willing to share with reviewers
 
 ## Getting started
 
-1. Open <http://localhost:8000> and sign in. `seed_demo` creates one account
-   per role, all using the `DEMO_PASSWORD` value from your `.env` file:
+1. **Sign in** at <http://localhost:8000> with one of the demo accounts. Click
+   your username in the header to change your password.
 
-   | Username  | Role    | Can do                                                    |
-   |-----------|---------|-----------------------------------------------------------|
-   | `analyst` | Analyst | Create and edit engagements and findings, change any status, export |
-   | `owner`   | Owner   | View everything, change the status of findings assigned to them |
-   | `manager` | Manager | View everything, export CSV                               |
-
-2. **Dashboard** – the landing page shows open findings by severity, what is
-   overdue, what is assigned to you, and recent activity. Click a tile to jump
-   to the matching findings.
+2. **Dashboard** – shows open findings by severity, what is overdue, what is
+   assigned to you, and recent activity. Click a tile to jump to the matching
+   findings.
 
 3. **Record a finding** (as `analyst`) – choose **New finding**, pick the
    engagement, give it a title, description, severity, the framework and
@@ -120,23 +143,72 @@ docker compose exec web python manage.py test
    date, then **Save**.
 
 4. **Work a finding** (as `owner`) – open a finding assigned to you, pick a new
-   status, add a short note, and choose **Save status**. The change appears in
-   the finding's **History**.
+   status, add a short note, and choose **Save status**. Closing a finding as
+   Risk accepted or False positive requires a note. The change appears in the
+   finding's **History**.
 
-5. **Find and report** – on **Findings**, search or filter by severity, status
-   or engagement, then choose **Export CSV** to download exactly what is on
-   screen.
+5. **Find and report** (as `manager`) – on **Findings**, search or filter by
+   severity, status or engagement, then choose **Export CSV** to download
+   exactly what is on screen.
 
-6. **REST API** – while signed in, browse <http://localhost:8000/api/> for
-   `findings` and `engagements` endpoints (JSON; supports `?status=` and
-   `?severity=` on findings).
+6. **REST API** – while signed in, <http://localhost:8000/api/findings/> and
+   <http://localhost:8000/api/engagements/> return JSON. Findings support
+   `?status=` and `?severity=`.
 
-7. **Administration** – user accounts and role membership are managed at
-   <http://localhost:8000/admin/> with a superuser account.
+7. **Locked out?** Five wrong passwords lock that username for 15 minutes. To
+   unlock immediately:
 
-> The demo accounts exist for evaluation only. Remove them, set
-> `DJANGO_DEBUG=0`, and serve the application behind HTTPS before storing real
-> findings.
+   ```bash
+   docker compose exec web python manage.py axes_reset
+   ```
+
+## Testing
+
+```bash
+docker compose exec web python manage.py test --verbosity 2
+```
+
+There are 55 automated tests covering the user stories and the mis-user
+stories. GitHub Actions runs them on every push, both directly and inside the
+built Docker image against PostgreSQL. See [`docs/TESTING.md`](docs/TESTING.md)
+for the full list with expected and actual results.
+
+## Technology
+
+| Layer | Choice |
+|-------|--------|
+| Language and framework | Python 3.12, Django 5.1, Django REST Framework |
+| Database | PostgreSQL 16 (SQLite for quick local runs) |
+| Sign-in lockout | django-axes |
+| Serving | Gunicorn, static files through WhiteNoise |
+| Packaging | Docker, Docker Compose |
+| CI | GitHub Actions |
+
+## Project status
+
+### Changes since the original proposal
+
+- **Sign-in lockout was built.** It was listed as planned in the original
+  mis-user stories.
+- **Closing a finding without fixing it now requires a note.** The original
+  story let an owner pick any status freely.
+- **Findings and engagements can no longer be deleted anywhere**, including the
+  admin site, and an engagement cannot be removed while it has findings.
+- **The browsable HTML view of the API was removed.** The API returns JSON
+  only, which allowed a strict Content-Security-Policy with no inline scripts.
+- **The container now runs Gunicorn with debug off** instead of the Django
+  development server, and seeds demo data automatically.
+- **Password change** and a **health-check endpoint** were added.
+
+### Not implemented
+
+- Online hosting (the application is delivered as a Docker Compose stack).
+- Multi-factor authentication and self-service password reset by email.
+- Separation of data between organizations in one deployment.
+- File attachments (evidence screenshots) on findings.
+- A page for editing an engagement after it is created (possible in the admin site).
+
+Security limitations are listed in [`docs/SECURITY.md`](docs/SECURITY.md#remaining-limitations).
 
 ## License
 

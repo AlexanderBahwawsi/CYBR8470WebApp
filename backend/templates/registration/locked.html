@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Sign-in locked · VulnLedger{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <h1>Too many attempts</h1>
+  <p>Sign-in for this account is temporarily locked after repeated failures.
+     Wait a while and try again, or ask an administrator to unlock it.</p>
+  <p><a href="{% url 'login' %}">Back to sign in</a></p>
+</section>
+{% endblock %}

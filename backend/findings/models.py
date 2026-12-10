@@ -45,8 +45,9 @@ class Finding(models.Model):
 
     CLOSED_STATUSES = (Status.REMEDIATED, Status.ACCEPTED, Status.FALSE_POSITIVE)
 
+    # PROTECT: removing an engagement must never silently erase its findings.
     engagement = models.ForeignKey(
-        Engagement, on_delete=models.CASCADE, related_name="findings"
+        Engagement, on_delete=models.PROTECT, related_name="findings"
     )
     title = models.CharField(max_length=200)
     description = models.TextField()

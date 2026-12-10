@@ -17,7 +17,7 @@
     </nav>
     <form class="logout" method="post" action="{% url 'logout' %}">
       {% csrf_token %}
-      <span>{{ user.username }}</span>
+      <a href="{% url 'password_change' %}" title="Change password">{{ user.username }}</a>
       <button type="submit" class="link">Sign out</button>
     </form>
     {% endif %}

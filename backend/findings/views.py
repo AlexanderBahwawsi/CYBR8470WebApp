@@ -5,7 +5,8 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.core.exceptions import PermissionDenied
 from django.db.models import Count, Q
-from django.http import HttpResponse
+from django.db import connection
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
 from django.utils import timezone
@@ -15,6 +16,13 @@ from django.views.generic import CreateView, DetailView, ListView, UpdateView
 from . import audit, permissions
 from .forms import EngagementForm, FindingFilterForm, FindingForm, StatusForm
 from .models import AuditEvent, Engagement, Finding
+
+
+def healthz(request):
+    """Unauthenticated liveness check for Docker and CI. Reveals nothing else."""
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT 1")
+    return JsonResponse({"status": "ok"})
 
 
 def filtered_findings(params, user):
@@ -102,10 +110,15 @@ class FindingDetailView(LoginRequiredMixin, DetailView):
 
 
 class AnalystRequiredMixin(LoginRequiredMixin, UserPassesTestMixin):
-    raise_exception = True
+    """Anonymous visitors go to sign-in; signed-in non-analysts get a 403."""
 
     def test_func(self):
         return permissions.is_analyst(self.request.user)
+
+    def handle_no_permission(self):
+        if self.request.user.is_authenticated:
+            raise PermissionDenied
+        return super().handle_no_permission()
 
 
 class FindingCreateView(AnalystRequiredMixin, CreateView):
@@ -155,7 +168,9 @@ def change_status(request, pk):
         audit.record(request.user, AuditEvent.Action.STATUS, finding, detail)
         messages.success(request, "Status updated.")
     else:
-        messages.error(request, "That status is not valid.")
+        for errors in form.errors.values():
+            for error in errors:
+                messages.error(request, error)
     return redirect(finding)
 
 

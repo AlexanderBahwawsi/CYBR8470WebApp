@@ -1,0 +1,11 @@
+[run]
+source = findings, vulnledger
+omit =
+    */migrations/*
+    */tests.py
+    vulnledger/asgi.py
+    vulnledger/wsgi.py
+
+[report]
+show_missing = True
+skip_covered = True

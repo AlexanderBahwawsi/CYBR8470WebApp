@@ -32,6 +32,7 @@
       {% csrf_token %}
       <label>Update status {{ status_form.status }}</label>
       {{ status_form.note }}
+      <small class="muted">A note is required for Risk accepted and False positive.</small>
       <button type="submit">Save status</button>
     </form>
     {% endif %}

@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Not found · VulnLedger{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <h1>Not found</h1>
+  <p>That page does not exist.</p>
+  <p><a href="{% url 'dashboard' %}">Back to the dashboard</a></p>
+</section>
+{% endblock %}

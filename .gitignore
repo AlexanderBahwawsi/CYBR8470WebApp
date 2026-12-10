@@ -7,3 +7,5 @@ venv/
 staticfiles/
 .vscode/
 .idea/
+.coverage
+htmlcov/

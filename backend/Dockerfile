@@ -10,8 +10,14 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 
+# Static files are baked into the image and served by WhiteNoise.
+RUN DJANGO_DEBUG=1 python manage.py collectstatic --noinput
+
+# Run as an unprivileged user.
 RUN useradd --create-home appuser && chown -R appuser /app
 USER appuser
 
 EXPOSE 8000
-CMD ["sh", "-c", "python manage.py migrate --noinput && python manage.py runserver 0.0.0.0:8000"]
+
+# Apply migrations, load demo data when SEED_DEMO=1, then start Gunicorn.
+CMD ["sh", "-c", "python manage.py migrate --noinput && if [ \"$SEED_DEMO\" = \"1\" ]; then python manage.py seed_demo; fi && gunicorn vulnledger.wsgi:application --bind 0.0.0.0:8000 --workers 2 --access-logfile -"]

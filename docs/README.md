@@ -5,6 +5,8 @@
 - [Mockup](#mockup)
 - [Architecture diagrams](#architecture-diagrams)
 
+Related documents: [security safeguards and limitations](SECURITY.md) · [test plan and results](TESTING.md)
+
 Roles used below:
 
 | Role | Who they are |
@@ -47,7 +49,7 @@ As a **remediation owner**, I want to **change the status of a finding assigned 
 so I can **show progress and close the finding once it is fixed**.
 
 Acceptance criteria:
-- The owner of a finding can set it to Open, In progress, Remediated, Risk accepted or False positive.
+- The owner of a finding can set it to Open, In progress, Remediated, Risk accepted or False positive. Closing as Risk accepted or False positive requires a written note *(added in Milestone 2)*.
 - The change and optional note appear in the finding's history with the owner's username and a timestamp.
 - The status control is not offered on findings assigned to someone else.
 
@@ -95,7 +97,7 @@ As an **outside attacker**, I want to **repeatedly guess passwords on the sign-i
 Mitigation criteria:
 - Passwords must be at least 12 characters and are checked against common-password and similarity rules; they are stored only as salted hashes. *(implemented)*
 - A failed sign-in shows the same message whether the username or the password was wrong. *(implemented)*
-- Repeated failures from one account or address are throttled or temporarily locked out. *(planned for the next milestone)*
+- Five failed sign-ins for the same username from the same address lock that pair out for 15 minutes, even if the correct password is then supplied. *(implemented in Milestone 2, tested)*
 
 ### MS-2: Close findings that are not mine
 As a **dishonest remediation owner**, I want to **mark findings assigned to other people (or edit a finding's severity) myself**
@@ -112,6 +114,7 @@ so I can **steal another user's session or tamper with the database when they vi
 
 Mitigation criteria:
 - All user-supplied text is HTML-escaped when rendered; no template marks user input as safe. *(implemented, tested)*
+- A Content-Security-Policy header forbids inline and third-party scripts as a second layer. *(added in Milestone 2, tested)*
 - All database access goes through the ORM with parameterized queries; no raw SQL is built from input. *(implemented)*
 - Session cookies are `HttpOnly`, so script cannot read them. *(implemented)*
 
@@ -136,8 +139,9 @@ As a **malicious insider**, I want to **delete a finding or its history**
 so I can **hide that a vulnerability was reported and ignored**.
 
 Mitigation criteria:
-- Findings cannot be deleted through the pages or the API; they can only be closed with a status. *(implemented, tested)*
-- Audit events are read-only in the admin site (no add, change or delete). *(implemented)*
+- Findings cannot be deleted through the pages, the API or the admin site; they can only be closed with a status. *(implemented, tested)*
+- Audit events are read-only in the admin site (no add, change or delete), and edits made in the admin site are themselves audited. *(implemented, tested)*
+- An engagement that has findings cannot be deleted, so findings cannot be erased by removing their parent. *(added in Milestone 2, tested)*
 
 ## Mockup
 

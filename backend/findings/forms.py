@@ -1,4 +1,5 @@
 from django import forms
+from django.contrib.auth import get_user_model
 
 from .models import Engagement, Finding
 
@@ -30,6 +31,11 @@ class FindingForm(forms.ModelForm):
             "remediation": forms.Textarea(attrs={"rows": 4}),
         }
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # A finding can only be assigned to an account that can still sign in.
+        self.fields["owner"].queryset = get_user_model().objects.filter(is_active=True)
+
     def clean(self):
         cleaned = super().clean()
         if cleaned.get("control_ref") and not cleaned.get("framework"):
@@ -38,12 +44,24 @@ class FindingForm(forms.ModelForm):
 
 
 class StatusForm(forms.Form):
+    """Closing a finding without fixing it must come with a written reason."""
+
+    NOTE_REQUIRED = (Finding.Status.ACCEPTED, Finding.Status.FALSE_POSITIVE)
+
     status = forms.ChoiceField(choices=Finding.Status.choices)
     note = forms.CharField(
         max_length=300,
         required=False,
-        widget=forms.TextInput(attrs={"placeholder": "What changed? (optional)"}),
+        widget=forms.TextInput(attrs={"placeholder": "What changed?"}),
     )
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get("status") in self.NOTE_REQUIRED and not cleaned.get("note"):
+            self.add_error(
+                "note", "Explain why this finding is being closed without a fix."
+            )
+        return cleaned
 
 
 class FindingFilterForm(forms.Form):

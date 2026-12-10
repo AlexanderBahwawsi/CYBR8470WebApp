@@ -4,7 +4,8 @@ flowchart TB
     client["<b>API client</b><br/>[External]"]
 
     subgraph web["Web Application [Container: Django]"]
-        mw["<b>Security middleware</b><br/>[Django middleware]<br/>Sessions, CSRF, clickjacking<br/>and transport headers"]
+        mw["<b>Security middleware</b><br/>[Django middleware + findings/middleware.py]<br/>Sessions, CSRF, clickjacking,<br/>Content-Security-Policy, transport headers"]
+        lock["<b>Sign-in lockout</b><br/>[django-axes]<br/>Counts failed sign-ins,<br/>locks after 5 failures"]
         auth["<b>Authentication</b><br/>[django.contrib.auth]<br/>Login, logout, password hashing,<br/>users and role groups"]
         views["<b>Page views</b><br/>[findings/views.py]<br/>Dashboard, list and filter,<br/>detail, create, edit, status change"]
         api["<b>REST API</b><br/>[findings/api.py + serializers.py]<br/>/api/findings, /api/engagements"]
@@ -19,7 +20,9 @@ flowchart TB
 
     browser --> mw
     client --> mw
-    mw --> auth
+    mw --> lock
+    lock --> auth
+    lock --> db
     mw --> views
     mw --> api
     views --> perms
@@ -41,4 +44,4 @@ flowchart TB
     classDef external fill:#8a8a8a,stroke:#5c5c5c,color:#fff
     class browser,db container
     class client external
-    class mw,auth,views,api,perms,forms,export,audit,models component
+    class mw,lock,auth,views,api,perms,forms,export,audit,models component
