@@ -20,4 +20,5 @@ USER appuser
 EXPOSE 8000
 
 # Apply migrations, load demo data when SEED_DEMO=1, then start Gunicorn.
-CMD ["sh", "-c", "python manage.py migrate --noinput && if [ \"$SEED_DEMO\" = \"1\" ]; then python manage.py seed_demo; fi && gunicorn vulnledger.wsgi:application --bind 0.0.0.0:8000 --workers 2 --access-logfile -"]
+# Hosting platforms choose the port through PORT; locally it is 8000.
+CMD ["sh", "-c", "python manage.py migrate --noinput && if [ \"$SEED_DEMO\" = \"1\" ]; then python manage.py seed_demo; fi && gunicorn vulnledger.wsgi:application --bind 0.0.0.0:${PORT:-8000} --workers 2 --access-logfile -"]

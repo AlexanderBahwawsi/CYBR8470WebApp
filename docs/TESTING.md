@@ -1,6 +1,6 @@
 # VulnLedger test plan and results
 
-VulnLedger has **55 automated tests** (22 positive, 33 negative) in
+VulnLedger has **57 automated tests** (24 positive, 33 negative) in
 [`backend/findings/tests.py`](../backend/findings/tests.py). Positive tests show
 that a legitimate user can complete a user story. Negative tests show that a
 misuse attempt or bad input is refused. Every test is named with an ID that
@@ -58,6 +58,7 @@ Results of each run are on the repository's **Actions** tab:
 | AUTH-11 | Positive | A user can change their password to a strong one. | Pass | `test_strong_new_password_is_accepted` |
 | AUTH-12 | Positive | The database never holds the plain-text password. | Pass | `test_passwords_are_stored_hashed` |
 | AUTH-13 | Positive | The health check works unauthenticated and leaks nothing. | Pass | `test_health_check_is_public_and_minimal` |
+| AUTH-14 | Positive | The health probe works with any Host header; pages do not. | Pass | `test_health_check_ignores_host_header` |
 
 ### Authorization (US-2, US-4, MS-2, MS-6)
 
@@ -115,6 +116,7 @@ Results of each run are on the repository's **Actions** tab:
 | FLOW-08 | Positive | Engagements show total and open finding counts. | Pass | `test_engagement_list_counts` |
 | FLOW-09 | Positive | The API lists, filters and creates findings as JSON. | Pass | `test_api_list_filter_and_create` |
 | FLOW-10 | Positive | The demo data command can be run more than once safely. | Pass | `test_seed_demo_is_repeatable` |
+| FLOW-11 | Positive | A hosting platform's DATABASE_URL becomes database settings. | Pass | `test_database_url_is_parsed` |
 
 ## Manual checks
 
@@ -157,6 +159,19 @@ test_api_requires_login (findings.tests.AuthenticationTests.test_api_requires_lo
 AUTH-02 (-) The REST API refuses anonymous requests. ... ok
 test_failed_sign_in_does_not_reveal_which_part_was_wrong (findings.tests.AuthenticationTests.test_failed_sign_in_does_not_reveal_which_part_was_wrong)
 AUTH-04 (-) Unknown user and wrong password give the same response. ... ok
+test_health_check_ignores_host_header (findings.tests.AuthenticationTests.test_health_check_ignores_host_header)
+AUTH-14 (+) The health probe works with any Host header; pages do not. ... Invalid HTTP_HOST header: 'evil.example'. You may need to add 'evil.example' to ALLOWED_HOSTS.
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/site-packages/django/core/handlers/exception.py", line 55, in inner
+    response = get_response(request)
+  File "/usr/local/lib/python3.13/site-packages/django/utils/deprecation.py", line 128, in __call__
+    response = self.process_request(request)
+  File "/usr/local/lib/python3.13/site-packages/django/middleware/common.py", line 48, in process_request
+    host = request.get_host()
+  File "/usr/local/lib/python3.13/site-packages/django/http/request.py", line 151, in get_host
+    raise DisallowedHost(msg)
+django.core.exceptions.DisallowedHost: Invalid HTTP_HOST header: 'evil.example'. You may need to add 'evil.example' to ALLOWED_HOSTS.
+ok
 test_health_check_is_public_and_minimal (findings.tests.AuthenticationTests.test_health_check_is_public_and_minimal)
 AUTH-13 (+) The health check works unauthenticated and leaks nothing. ... ok
 test_lockout_after_repeated_failures (findings.tests.AuthenticationTests.test_lockout_after_repeated_failures)
@@ -254,6 +269,8 @@ test_dashboard_counts (findings.tests.WorkflowTests.test_dashboard_counts)
 FLOW-04 (+) US-5: open counts by severity exclude closed findings. ... ok
 test_dashboard_overdue_and_mine (findings.tests.WorkflowTests.test_dashboard_overdue_and_mine)
 FLOW-05 (+) US-6: overdue and my-findings lists are correct. ... ok
+test_database_url_is_parsed (findings.tests.WorkflowTests.test_database_url_is_parsed)
+FLOW-11 (+) A hosting platform's DATABASE_URL becomes database settings. ... ok
 test_engagement_list_counts (findings.tests.WorkflowTests.test_engagement_list_counts)
 FLOW-08 (+) Engagements show total and open finding counts. ... ok
 test_export_matches_filters_and_is_audited (findings.tests.WorkflowTests.test_export_matches_filters_and_is_audited)
@@ -266,7 +283,7 @@ test_seed_demo_is_repeatable (findings.tests.WorkflowTests.test_seed_demo_is_rep
 FLOW-10 (+) The demo data command can be run more than once safely. ... ok
 
 ----------------------------------------------------------------------
-Ran 55 tests in 9.952s
+Ran 57 tests in 10.107s
 
 OK
 Destroying test database for alias 'default' ('test_vulnledger')...
@@ -280,9 +297,9 @@ Name                                        Stmts   Miss  Cover   Missing
 findings/api.py                                30      3    90%   16, 39-40
 findings/management/commands/seed_demo.py      28      2    93%   36-37
 findings/models.py                             74      1    99%   129
-vulnledger/settings.py                         59     10    83%   13-15, 82, 155-160
+vulnledger/settings.py                         74     14    81%   14-16, 26, 94, 107, 138, 180, 187-192
 -------------------------------------------------------------------------
-TOTAL                                         485     16    97%
+TOTAL                                         508     20    96%
 
 15 files skipped due to complete coverage.
 ```

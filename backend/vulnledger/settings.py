@@ -3,6 +3,7 @@ import os
 import sys
 from datetime import timedelta
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -19,6 +20,10 @@ ALLOWED_HOSTS = [
     for h in os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
     if h.strip()
 ]
+# Render sets this to the public host name of the service, e.g. app.onrender.com
+RENDER_HOST = os.environ.get("RENDER_EXTERNAL_HOSTNAME", "")
+if RENDER_HOST:
+    ALLOWED_HOSTS.append(RENDER_HOST)
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -33,6 +38,8 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    # First, so the platform's health probe works whatever Host header it sends.
+    "findings.middleware.HealthCheckMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "findings.middleware.ContentSecurityPolicyMiddleware",
@@ -66,8 +73,26 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "vulnledger.wsgi.application"
 
-# Postgres when running under Docker Compose, SQLite for quick local runs/tests.
-if os.environ.get("POSTGRES_HOST"):
+def database_from_url(url):
+    """Turn postgres://user:password@host:port/name into Django settings."""
+    parts = urlsplit(url)
+    if parts.scheme not in ("postgres", "postgresql"):
+        raise ValueError("DATABASE_URL must start with postgres:// or postgresql://")
+    return {
+        "ENGINE": "django.db.backends.postgresql",
+        "NAME": unquote(parts.path.lstrip("/")),
+        "USER": unquote(parts.username or ""),
+        "PASSWORD": unquote(parts.password or ""),
+        "HOST": parts.hostname or "",
+        "PORT": str(parts.port or 5432),
+    }
+
+
+# DATABASE_URL on a hosting platform, POSTGRES_* under Docker Compose,
+# SQLite for quick local runs and tests.
+if os.environ.get("DATABASE_URL"):
+    DATABASES = {"default": database_from_url(os.environ["DATABASE_URL"])}
+elif os.environ.get("POSTGRES_HOST"):
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.postgresql",
@@ -105,9 +130,14 @@ AUTHENTICATION_BACKENDS = [
 # --- Sign-in lockout (mis-user story MS-1) ----------------------------------
 AXES_FAILURE_LIMIT = int(os.environ.get("LOGIN_FAILURE_LIMIT", "5"))
 AXES_COOLOFF_TIME = timedelta(minutes=int(os.environ.get("LOGIN_LOCKOUT_MINUTES", "15")))
-# Lock the username + address pair, so one attacker cannot lock a real user
-# out from every location just by guessing against their username.
-AXES_LOCKOUT_PARAMETERS = [["username", "ip_address"]]
+# "username_ip" (default) locks the username + address pair, so one attacker
+# cannot lock a real user out from every location by guessing against their
+# username. Behind a hosting platform's proxy every visitor arrives from the
+# proxy's address, so hosted deployments set LOGIN_LOCKOUT_KEY=username.
+if os.environ.get("LOGIN_LOCKOUT_KEY", "username_ip") == "username":
+    AXES_LOCKOUT_PARAMETERS = ["username"]
+else:
+    AXES_LOCKOUT_PARAMETERS = [["username", "ip_address"]]
 AXES_RESET_ON_SUCCESS = True
 AXES_LOCKOUT_TEMPLATE = "registration/locked.html"
 AXES_HTTP_RESPONSE_CODE = 429
@@ -146,6 +176,8 @@ CSRF_TRUSTED_ORIGINS = [
     for o in os.environ.get("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",")
     if o.strip()
 ]
+if RENDER_HOST:
+    CSRF_TRUSTED_ORIGINS.append(f"https://{RENDER_HOST}")
 
 # Set DJANGO_HTTPS=1 whenever the site is served over HTTPS (any online
 # deployment). It is off by default so the container also works on

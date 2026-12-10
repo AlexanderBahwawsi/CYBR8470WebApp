@@ -98,6 +98,8 @@ All configuration is read from `.env`.
 | `DJANGO_CSRF_TRUSTED_ORIGINS` | empty | Public origin when behind an HTTPS proxy, e.g. `https://vulnledger.example.com`. |
 | `LOGIN_FAILURE_LIMIT` | `5` | Failed sign-ins before lockout. |
 | `LOGIN_LOCKOUT_MINUTES` | `15` | Lockout length. |
+| `LOGIN_LOCKOUT_KEY` | `username_ip` | `username_ip` locks a username from one address. `username` locks it everywhere; use it behind a proxy. |
+| `DATABASE_URL` | unset | A `postgres://` URL from a hosting platform. Takes priority over `POSTGRES_*`. |
 | `POSTGRES_*` | see file | Database name, user, password, host and port. **Change the password.** |
 | `SEED_DEMO` | `1` | `1` creates demo accounts and sample data on start-up. |
 | `DEMO_PASSWORD` | `ChangeMe-demo-123` | Password for the demo accounts. |
@@ -118,15 +120,33 @@ python manage.py runserver
 
 ### Deploying online
 
-VulnLedger is not currently hosted online; it is delivered as a Docker Compose
-application. The same image runs on any container host. For an online
-deployment set, at minimum:
+The repository includes a [Render](https://render.com) Blueprint,
+[`render.yaml`](render.yaml), that runs the same Docker image as a free web
+service with a free PostgreSQL database and automatic HTTPS.
 
-- `DJANGO_DEBUG=0` and `DJANGO_HTTPS=1`
-- a long random `DJANGO_SECRET_KEY` and a strong `POSTGRES_PASSWORD`, stored in
-  the host's secret manager rather than in the repository
-- `DJANGO_ALLOWED_HOSTS` and `DJANGO_CSRF_TRUSTED_ORIGINS` for the public host name
-- `SEED_DEMO=0`, or a `DEMO_PASSWORD` you are willing to share with reviewers
+1. Sign in to Render with your GitHub account.
+2. Choose **New > Blueprint** and select this repository.
+3. When asked for `DEMO_PASSWORD`, type the password the demo accounts should
+   use, then choose **Deploy Blueprint**.
+4. When the service shows **Live**, open its `https://<name>.onrender.com`
+   address and sign in with a demo account.
+
+The Blueprint sets `DJANGO_DEBUG=0` and `DJANGO_HTTPS=1`, generates the secret
+key on Render so it never appears in the repository, and reads the database
+credentials from Render's `DATABASE_URL`.
+
+Things to know about the free plan:
+
+- The service sleeps after 15 minutes without traffic. The next visit takes up
+  to a minute to load.
+- The free database expires 30 days after it is created.
+- There is no shell, so `createsuperuser` and `axes_reset` cannot be run. The
+  hosted lockout lasts 2 minutes instead of 15 for that reason.
+
+On any other container host set, at minimum, `DJANGO_DEBUG=0`,
+`DJANGO_HTTPS=1`, a long random `DJANGO_SECRET_KEY`, the database settings
+(`DATABASE_URL` or `POSTGRES_*`), `DJANGO_ALLOWED_HOSTS`,
+`DJANGO_CSRF_TRUSTED_ORIGINS` and `LOGIN_LOCKOUT_KEY=username`.
 
 ## Getting started
 
@@ -168,7 +188,7 @@ deployment set, at minimum:
 docker compose exec web python manage.py test --verbosity 2
 ```
 
-There are 55 automated tests covering the user stories and the mis-user
+There are 57 automated tests covering the user stories and the mis-user
 stories. GitHub Actions runs them on every push, both directly and inside the
 built Docker image against PostgreSQL. See [`docs/TESTING.md`](docs/TESTING.md)
 for the full list with expected and actual results.
@@ -202,7 +222,6 @@ for the full list with expected and actual results.
 
 ### Not implemented
 
-- Online hosting (the application is delivered as a Docker Compose stack).
 - Multi-factor authentication and self-service password reset by email.
 - Separation of data between organizations in one deployment.
 - File attachments (evidence screenshots) on findings.

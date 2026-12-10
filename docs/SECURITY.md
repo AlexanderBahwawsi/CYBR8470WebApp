@@ -8,11 +8,11 @@ built, where it lives in the code, the tests that demonstrate it (IDs from
 
 | What | How | Where | Tests |
 |------|-----|-------|-------|
-| Every page and API endpoint needs a signed-in user (only sign-in and the health check are public) | `login_required` / `LoginRequiredMixin` on views; `IsAuthenticated` default on the API | `findings/views.py`, `vulnledger/settings.py` | AUTH-01, AUTH-02, AUTH-13 |
+| Every page and API endpoint needs a signed-in user (only sign-in and the health check are public) | `login_required` / `LoginRequiredMixin` on views; `IsAuthenticated` default on the API | `findings/views.py`, `vulnledger/settings.py` | AUTH-01, AUTH-02, AUTH-13, AUTH-14 |
 | Passwords are never stored in plain text | Django's salted PBKDF2 hashing | `django.contrib.auth` | AUTH-12 |
 | Password policy: 12+ characters, not common, not all digits, not similar to the username | `AUTH_PASSWORD_VALIDATORS` | `vulnledger/settings.py` | AUTH-10, AUTH-11 |
 | Failed sign-in does not reveal whether the username exists | One generic message | `templates/registration/login.html` | AUTH-04 |
-| Brute-force lockout: 5 failures for a username from an address locks that pair for 15 minutes | django-axes | `vulnledger/settings.py` (`AXES_*`) | AUTH-05, AUTH-06, AUTH-07 |
+| Brute-force lockout: 5 failures for a username from an address locks that pair for 15 minutes (hosted: locks the username, see limitations) | django-axes | `vulnledger/settings.py` (`AXES_*`) | AUTH-05, AUTH-06, AUTH-07 |
 | Sessions expire after 8 hours; cookie is `HttpOnly`, `SameSite=Lax`, and `Secure` under HTTPS | Session settings | `vulnledger/settings.py` | AUTH-08, INPUT-19 |
 | Sign-out cannot be triggered by a link or image | Sign-out accepts `POST` only | Django `LogoutView` | AUTH-09 |
 
@@ -72,12 +72,14 @@ Tests: AUTHZ-01 to AUTHZ-13.
 
 These are known and not addressed in this version:
 
-1. **Lockout can be used to annoy a user.** Someone who knows a username can
-   lock that username from their own address. Because the lock is keyed on
-   username *and* address, the real user is normally unaffected, but users
-   behind the same proxy or NAT would be. Behind a reverse proxy the
-   application must also be told which header carries the client address, or
-   every visitor appears to come from the proxy.
+1. **Lockout can be used to annoy a user.** Locally the lock is keyed on
+   username *and* address, so a real user at another address is unaffected.
+   Behind a hosting platform's proxy every visitor arrives from the proxy's
+   address, so the hosted configuration (`LOGIN_LOCKOUT_KEY=username`) locks
+   the username for everyone. Anyone who knows a username can therefore lock
+   it for the cool-off period. The hosted demo uses a 2-minute cool-off to
+   limit this. Reading the real client address from the proxy's forwarding
+   header would remove the trade-off and is not implemented.
 2. **No multi-factor authentication** and no self-service password reset (there
    is no email service). An administrator resets passwords in the admin site.
 3. **A superuser with database access can still alter anything**, including the

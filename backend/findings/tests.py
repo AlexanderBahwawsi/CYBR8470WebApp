@@ -177,6 +177,12 @@ class AuthenticationTests(BaseCase):
         self.assertNotIn(PASSWORD, stored)
         self.assertTrue(stored.startswith(("pbkdf2_", "argon2", "bcrypt", "scrypt", "md5$")))
 
+    def test_health_check_ignores_host_header(self):
+        """AUTH-14 (+) The health probe works with any Host header; pages do not."""
+        response = self.client.get("/healthz", HTTP_HOST="10.0.0.7:10000")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.client.get("/login/", HTTP_HOST="evil.example").status_code, 400)
+
     def test_health_check_is_public_and_minimal(self):
         """AUTH-13 (+) The health check works unauthenticated and leaks nothing."""
         response = self.client.get(reverse("healthz"))
@@ -660,6 +666,19 @@ class WorkflowTests(BaseCase):
         finding = Finding.objects.get(pk=created.json()["id"])
         self.assertEqual(finding.created_by, self.users[ANALYST])
         self.assertTrue(AuditEvent.objects.filter(finding=finding, detail="via API").exists())
+
+    def test_database_url_is_parsed(self):
+        """FLOW-11 (+) A hosting platform's DATABASE_URL becomes database settings."""
+        from vulnledger.settings import database_from_url
+
+        config = database_from_url("postgresql://app:p%40ss@db.internal:6543/ledger")
+        self.assertEqual(config["NAME"], "ledger")
+        self.assertEqual(config["USER"], "app")
+        self.assertEqual(config["PASSWORD"], "p@ss")
+        self.assertEqual((config["HOST"], config["PORT"]), ("db.internal", "6543"))
+        self.assertEqual(database_from_url("postgres://u:p@h/n")["PORT"], "5432")
+        with self.assertRaises(ValueError):
+            database_from_url("mysql://u:p@h/n")
 
     def test_seed_demo_is_repeatable(self):
         """FLOW-10 (+) The demo data command can be run more than once safely."""
